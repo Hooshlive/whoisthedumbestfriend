@@ -30,7 +30,7 @@ interface GameLobbyProps {
 export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: GameLobbyProps) {
   const [phase, setPhase] = useState<GamePhase>("lobby")
   const [playerName, setPlayerName] = useState("")
-  const [isJoined, setIsJoined] = useState(false)
+  const [isJoined, setIsJoined] = useState(true) // Set to true to skip join screen for demo
   const [roundNumber, setRoundNumber] = useState(1)
   const [timeLeft, setTimeLeft] = useState(30)
   const [selectedAnswer, setSelectedAnswer] = useState<number | undefined>()
@@ -43,7 +43,11 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     { id: "player3", name: "Bob", health: 90, maxHealth: 100, charges: 3, isEliminated: false, lastAnswerCorrect: true },
     { id: "player4", name: "Charlie", health: 25, maxHealth: 100, charges: 0, isEliminated: false, lastAnswerCorrect: false },
     { id: "player5", name: "Diana", health: 75, maxHealth: 100, charges: 1, isEliminated: false, lastAnswerCorrect: true },
-    { id: "player6", name: "Eve", health: 0, maxHealth: 100, charges: 0, isEliminated: true, lastAnswerCorrect: false },
+    { id: "player6", name: "Frank", health: 45, maxHealth: 100, charges: 1, isEliminated: false, lastAnswerCorrect: false },
+    { id: "player7", name: "Grace", health: 80, maxHealth: 100, charges: 2, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player8", name: "Henry", health: 30, maxHealth: 100, charges: 0, isEliminated: false, lastAnswerCorrect: false },
+    { id: "player9", name: "Ivy", health: 95, maxHealth: 100, charges: 3, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player10", name: "Jack", health: 0, maxHealth: 100, charges: 0, isEliminated: true, lastAnswerCorrect: false },
   ])
   
   // Mock question data - todo: remove mock functionality
@@ -205,113 +209,143 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     )
   }
 
+  // Split players into two teams for layout
+  const leftPlayers = players.slice(0, 5)
+  const rightPlayers = players.slice(5, 10)
+
   return (
     <div className="min-h-screen bg-background p-4">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Game Status */}
-        <GameStatus
-          phase={phase}
-          playersTotal={players.length}
-          playersAlive={activePlayers.length}
-          roomCode={roomCode}
-          roundNumber={roundNumber}
-          smartest={phase === "ended" ? activePlayers[0]?.name : undefined}
-          dumbest={phase === "ended" ? players.find(p => p.isEliminated)?.name : undefined}
-        />
-
-        {/* Phase-specific content */}
-        {phase === "lobby" && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="font-display">Game Lobby</CardTitle>
-                <div className="flex gap-2">
-                  <Button onClick={copyRoomCode} variant="outline" size="sm">
-                    <Share2 className="w-4 h-4 mr-2" />
-                    Share Code
-                  </Button>
-                  <Button onClick={handleStartGame} disabled={activePlayers.length < 2} data-testid="button-start-game">
-                    <Play className="w-4 h-4 mr-2" />
-                    Start Game
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground mb-4">
-                Waiting for players... Need at least 2 players to start.
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
-        {phase === "question" && (
-          <QuestionCard
-            question={currentQuestion.question}
-            options={currentQuestion.options}
-            timeLeft={timeLeft}
-            totalTime={30}
-            onAnswer={handleAnswer}
-            selectedAnswer={selectedAnswer}
-            correctAnswer={currentQuestion.correctAnswer}
-            showResults={showResults}
+      <div className="max-w-7xl mx-auto h-full">
+        {/* Game Status Header */}
+        <div className="mb-6">
+          <GameStatus
+            phase={phase}
+            playersTotal={players.length}
+            playersAlive={activePlayers.length}
+            roomCode={roomCode}
+            roundNumber={roundNumber}
+            smartest={phase === "ended" ? activePlayers[0]?.name : undefined}
+            dumbest={phase === "ended" ? players.find(p => p.isEliminated)?.name : undefined}
           />
-        )}
+        </div>
 
-        {phase === "attacking" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-display text-center">Attack Phase</CardTitle>
-              <p className="text-center text-muted-foreground">
-                Use your charges to attack players who answered incorrectly!
-              </p>
-            </CardHeader>
-            <CardContent className="text-center">
-              <div className="flex justify-center gap-4 mb-6">
-                <Badge variant="outline" className="font-display">
-                  Your Charges: {players.find(p => p.id === currentPlayerId)?.charges || 0}
-                </Badge>
+        {/* Main Game Layout: Players on sides, game board in center */}
+        <div className="grid grid-cols-12 gap-6 min-h-[600px]">
+          {/* Left Team (5 players) */}
+          <div className="col-span-3 space-y-4">
+            <div className="text-center mb-4">
+              <h3 className="font-display text-lg font-bold text-primary">Team Alpha</h3>
+            </div>
+            {leftPlayers.map((player) => (
+              <PlayerCard
+                key={player.id}
+                id={player.id}
+                name={player.name}
+                health={player.health}
+                maxHealth={player.maxHealth}
+                charges={player.charges}
+                isEliminated={player.isEliminated}
+                isCurrentPlayer={player.id === currentPlayerId}
+                canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
+                onAttack={() => handleAttack(player.id)}
+              />
+            ))}
+          </div>
+
+          {/* Center Game Board */}
+          <div className="col-span-6 flex flex-col justify-center">
+            {/* Phase-specific content */}
+            {phase === "lobby" && (
+              <Card className="h-full flex flex-col justify-center">
+                <CardHeader className="text-center">
+                  <CardTitle className="font-display text-3xl mb-4">Trivia Battle Arena</CardTitle>
+                  <p className="text-muted-foreground text-lg mb-6">
+                    Waiting for players... Need at least 2 players to start.
+                  </p>
+                  <div className="flex gap-4 justify-center">
+                    <Button onClick={copyRoomCode} variant="outline" size="lg">
+                      <Share2 className="w-5 h-5 mr-2" />
+                      Share Code
+                    </Button>
+                    <Button onClick={handleStartGame} disabled={activePlayers.length < 2} size="lg" data-testid="button-start-game">
+                      <Play className="w-5 h-5 mr-2" />
+                      Start Battle
+                    </Button>
+                  </div>
+                </CardHeader>
+              </Card>
+            )}
+
+            {phase === "question" && (
+              <div className="flex justify-center">
+                <QuestionCard
+                  question={currentQuestion.question}
+                  options={currentQuestion.options}
+                  timeLeft={timeLeft}
+                  totalTime={30}
+                  onAnswer={handleAnswer}
+                  selectedAnswer={selectedAnswer}
+                  correctAnswer={currentQuestion.correctAnswer}
+                  showResults={showResults}
+                />
               </div>
-              <Button onClick={handleNextRound} variant="outline" data-testid="button-next-round">
-                Next Round
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+            )}
 
-        {phase === "ended" && (
-          <Card>
-            <CardHeader className="text-center">
-              <CardTitle className="font-display text-2xl mb-2">Game Over!</CardTitle>
-              <p className="text-muted-foreground">
-                {activePlayers.length > 0 ? `${activePlayers[0].name} is the Smartest Friend!` : "Game ended"}
-              </p>
-            </CardHeader>
-            <CardContent className="text-center">
-              <Button onClick={handleRematch} size="lg" data-testid="button-rematch">
-                <RotateCcw className="w-4 h-4 mr-2" />
-                Rematch
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+            {phase === "attacking" && (
+              <Card className="h-full flex flex-col justify-center">
+                <CardHeader className="text-center">
+                  <CardTitle className="font-display text-3xl mb-4">⚔️ Attack Phase ⚔️</CardTitle>
+                  <p className="text-lg text-muted-foreground mb-6">
+                    Use your charges to attack players who answered incorrectly!
+                  </p>
+                  <div className="flex justify-center gap-4 mb-6">
+                    <Badge variant="outline" className="font-display text-lg p-3">
+                      Your Charges: {players.find(p => p.id === currentPlayerId)?.charges || 0}
+                    </Badge>
+                  </div>
+                  <Button onClick={handleNextRound} size="lg" data-testid="button-next-round">
+                    Next Round
+                  </Button>
+                </CardHeader>
+              </Card>
+            )}
 
-        {/* Players Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {players.map((player) => (
-            <PlayerCard
-              key={player.id}
-              id={player.id}
-              name={player.name}
-              health={player.health}
-              maxHealth={player.maxHealth}
-              charges={player.charges}
-              isEliminated={player.isEliminated}
-              isCurrentPlayer={player.id === currentPlayerId}
-              canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
-              onAttack={() => handleAttack(player.id)}
-            />
-          ))}
+            {phase === "ended" && (
+              <Card className="h-full flex flex-col justify-center">
+                <CardHeader className="text-center">
+                  <CardTitle className="font-display text-4xl mb-4">🏆 Victory! 🏆</CardTitle>
+                  <p className="text-lg text-muted-foreground mb-6">
+                    {activePlayers.length > 0 ? `${activePlayers[0].name} is the Smartest Friend!` : "Game ended"}
+                  </p>
+                  <Button onClick={handleRematch} size="lg" data-testid="button-rematch">
+                    <RotateCcw className="w-5 h-5 mr-2" />
+                    Rematch
+                  </Button>
+                </CardHeader>
+              </Card>
+            )}
+          </div>
+
+          {/* Right Team (5 players) */}
+          <div className="col-span-3 space-y-4">
+            <div className="text-center mb-4">
+              <h3 className="font-display text-lg font-bold text-primary">Team Beta</h3>
+            </div>
+            {rightPlayers.map((player) => (
+              <PlayerCard
+                key={player.id}
+                id={player.id}
+                name={player.name}
+                health={player.health}
+                maxHealth={player.maxHealth}
+                charges={player.charges}
+                isEliminated={player.isEliminated}
+                isCurrentPlayer={player.id === currentPlayerId}
+                canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
+                onAttack={() => handleAttack(player.id)}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>

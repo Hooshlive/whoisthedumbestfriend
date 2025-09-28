@@ -42,7 +42,7 @@ export function PlayerCard({
       {/* Player Avatar */}
       <div className="flex items-center gap-3 mb-3">
         <div className={cn(
-          "w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold",
+          "w-12 h-12 rounded-lg flex items-center justify-center text-sm font-bold transition-all duration-200",
           isEliminated ? "bg-player-eliminated text-muted-foreground" :
           isCurrentPlayer ? "bg-player-self text-white" :
           "bg-player-active text-white"
