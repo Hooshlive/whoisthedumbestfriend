@@ -17,13 +17,20 @@ interface Player {
   name: string
   health: number
   maxHealth: number
-  charges: number
+  points: number
   isEliminated: boolean
   lastAnswerCorrect?: boolean
   isBeingAttacked?: boolean
   attackerId?: string
   animationState?: 'idle' | 'attacking' | 'hit' | 'eliminated'
   attackType?: 'tomato' | 'fart'
+}
+
+interface GameLogEntry {
+  id: string
+  message: string
+  timestamp: number
+  type: 'answer' | 'attack' | 'elimination'
 }
 
 interface GameLobbyProps {
@@ -41,18 +48,21 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
   const [showResults, setShowResults] = useState(false)
   const [attackAnimations, setAttackAnimations] = useState<Record<string, boolean>>({})
   
+  // Game log for tracking actions
+  const [gameLog, setGameLog] = useState<GameLogEntry[]>([])
+  
   // Mock players data - todo: remove mock functionality
   const [players, setPlayers] = useState<Player[]>([
-    { id: "player1", name: "You", health: 85, maxHealth: 100, charges: 2, isEliminated: false, lastAnswerCorrect: true },
-    { id: "player2", name: "Alice", health: 60, maxHealth: 100, charges: 1, isEliminated: false, lastAnswerCorrect: false },
-    { id: "player3", name: "Bob", health: 90, maxHealth: 100, charges: 3, isEliminated: false, lastAnswerCorrect: true },
-    { id: "player4", name: "Charlie", health: 25, maxHealth: 100, charges: 0, isEliminated: false, lastAnswerCorrect: false },
-    { id: "player5", name: "Diana", health: 75, maxHealth: 100, charges: 1, isEliminated: false, lastAnswerCorrect: true },
-    { id: "player6", name: "Frank", health: 45, maxHealth: 100, charges: 1, isEliminated: false, lastAnswerCorrect: false },
-    { id: "player7", name: "Grace", health: 80, maxHealth: 100, charges: 2, isEliminated: false, lastAnswerCorrect: true },
-    { id: "player8", name: "Henry", health: 30, maxHealth: 100, charges: 0, isEliminated: false, lastAnswerCorrect: false },
-    { id: "player9", name: "Ivy", health: 95, maxHealth: 100, charges: 3, isEliminated: false, lastAnswerCorrect: true },
-    { id: "player10", name: "Jack", health: 0, maxHealth: 100, charges: 0, isEliminated: true, lastAnswerCorrect: false },
+    { id: "player1", name: "You", health: 85, maxHealth: 100, points: 20, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player2", name: "Alice", health: 60, maxHealth: 100, points: 10, isEliminated: false, lastAnswerCorrect: false },
+    { id: "player3", name: "Bob", health: 90, maxHealth: 100, points: 30, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player4", name: "Charlie", health: 25, maxHealth: 100, points: 0, isEliminated: false, lastAnswerCorrect: false },
+    { id: "player5", name: "Diana", health: 75, maxHealth: 100, points: 10, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player6", name: "Frank", health: 45, maxHealth: 100, points: 5, isEliminated: false, lastAnswerCorrect: false },
+    { id: "player7", name: "Grace", health: 80, maxHealth: 100, points: 20, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player8", name: "Henry", health: 30, maxHealth: 100, points: 0, isEliminated: false, lastAnswerCorrect: false },
+    { id: "player9", name: "Ivy", health: 95, maxHealth: 100, points: 30, isEliminated: false, lastAnswerCorrect: true },
+    { id: "player10", name: "Jack", health: 0, maxHealth: 100, points: 0, isEliminated: true, lastAnswerCorrect: false },
   ])
   
   // Mock question data - todo: remove mock functionality
@@ -68,6 +78,17 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     p.id !== currentPlayerId && 
     p.lastAnswerCorrect === false
   ) : []
+  
+  // Helper function to add game log entries
+  const addGameLog = (message: string, type: GameLogEntry['type']) => {
+    const entry: GameLogEntry = {
+      id: Date.now().toString(),
+      message,
+      timestamp: Date.now(),
+      type
+    }
+    setGameLog(prev => [...prev, entry].slice(-10)) // Keep last 10 entries
+  }
 
   const handleJoinGame = () => {
     if (playerName.trim()) {
@@ -91,20 +112,32 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
       setShowResults(true)
       const isCorrect = answerIndex === currentQuestion.correctAnswer
       
-      // Update player charges and last answer status for all players
+      // Update player points and last answer status for all players
       setPlayers(prev => prev.map(p => {
         if (p.id === currentPlayerId) {
+          const pointsGained = isCorrect ? 10 : 0
+          if (isCorrect) {
+            addGameLog(`${p.name} got it right! +${pointsGained} points`, 'answer')
+          } else {
+            addGameLog(`${p.name} got it wrong!`, 'answer')
+          }
           return {
             ...p,
-            charges: isCorrect ? p.charges + 1 : p.charges,
+            points: p.points + pointsGained,
             lastAnswerCorrect: isCorrect
           }
         } else if (!p.isEliminated) {
           // Simulate other players answering (some correct, some incorrect for variety)
           const otherPlayerCorrect = Math.random() > 0.4 // 60% chance of correct answer
+          const pointsGained = otherPlayerCorrect ? 10 : 0
+          if (otherPlayerCorrect) {
+            addGameLog(`${p.name} got it right! +${pointsGained} points`, 'answer')
+          } else {
+            addGameLog(`${p.name} got it wrong!`, 'answer')
+          }
           return {
             ...p,
-            charges: otherPlayerCorrect ? p.charges + 1 : p.charges,
+            points: p.points + pointsGained,
             lastAnswerCorrect: otherPlayerCorrect
           }
         }
@@ -118,20 +151,22 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     }, 1000)
   }
 
-  const handleAttack = (targetId: string) => {
-    console.log('Attacking player:', targetId)
+  const handleAttack = (targetId: string, attackType: 'tomato' | 'fart') => {
+    const attackCost = attackType === 'tomato' ? 15 : 20 // Fart costs more
     const currentPlayer = players.find(p => p.id === currentPlayerId)
-    if (!currentPlayer || currentPlayer.charges === 0) return
-
-    // Random attack type for fun
-    const attackType = Math.random() > 0.5 ? 'tomato' : 'fart'
+    const targetPlayer = players.find(p => p.id === targetId)
     
-    // Set up attack animation and reduce charges immediately
+    if (!currentPlayer || !targetPlayer || currentPlayer.points < attackCost) return
+    
+    console.log(`Attacking ${targetPlayer.name} with ${attackType} attack`)
+    addGameLog(`${currentPlayer.name} attacks ${targetPlayer.name} with ${attackType}!`, 'attack')
+    
+    // Set up attack animation and deduct points immediately
     setPlayers(prev => prev.map(p => {
       if (p.id === currentPlayerId) {
         return { 
           ...p, 
-          charges: p.charges - 1,
+          points: p.points - attackCost,
           animationState: 'attacking' as const,
           attackType
         }
@@ -148,10 +183,15 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     
     // Apply damage after animation delay
     const damageDelay = attackType === 'tomato' ? 1200 : 1500
+    const damage = attackType === 'tomato' ? 15 : 20 // Fart does more damage
+    
     setTimeout(() => {
       setPlayers(prev => prev.map(p => {
         if (p.id === targetId) {
-          const newHealth = Math.max(0, p.health - 15) // Slightly more damage for dramatic effect
+          const newHealth = Math.max(0, p.health - damage)
+          if (newHealth === 0) {
+            addGameLog(`${p.name} has been eliminated!`, 'elimination')
+          }
           return { 
             ...p, 
             health: newHealth,
@@ -174,6 +214,7 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
 
   const handleNextRound = () => {
     console.log('Next round starting...')
+    addGameLog(`Round ${roundNumber + 1} starting!`, 'answer')
     setRoundNumber(prev => prev + 1)
     setPhase("question")
     setSelectedAnswer(undefined)
@@ -199,7 +240,7 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     setPlayers(prev => prev.map(p => ({
       ...p,
       health: 100,
-      charges: 0,
+      points: 0,
       isEliminated: false,
       lastAnswerCorrect: undefined
     })))
@@ -289,6 +330,29 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
           />
         </div>
 
+        {/* Game Action Log */}
+        {gameLog.length > 0 && (
+          <Card className="mb-6">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg font-display">Game Events</CardTitle>
+            </CardHeader>
+            <CardContent className="max-h-32 overflow-y-auto">
+              <div className="space-y-1">
+                {gameLog.slice(-5).map((entry) => (
+                  <div key={entry.id} className={cn(
+                    "text-sm px-2 py-1 rounded",
+                    entry.type === 'answer' && "bg-muted/50",
+                    entry.type === 'attack' && "bg-destructive/10 text-destructive",
+                    entry.type === 'elimination' && "bg-accent/20 font-medium"
+                  )}>
+                    {entry.message}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Main Game Layout: Players on sides, game board in center */}
         <div className="grid grid-cols-12 gap-6 min-h-[600px]">
           {/* Left Team (5 players) */}
@@ -303,16 +367,16 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 name={player.name}
                 health={player.health}
                 maxHealth={player.maxHealth}
-                charges={player.charges}
+                points={player.points}
                 isEliminated={player.isEliminated}
                 isCurrentPlayer={player.id === currentPlayerId}
-                canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
+                canBeAttacked={canAttackPlayers.some(p => p.id === player.id)}
                 teamSide="left"
                 animationState={player.animationState}
                 attackType={player.attackType}
                 isBeingAttacked={player.isBeingAttacked}
                 attackerId={player.attackerId}
-                onAttack={() => handleAttack(player.id)}
+                onAttack={(attackType) => handleAttack(player.id, attackType)}
                 onAnimationComplete={() => handleAnimationComplete(player.id)}
               />
             ))}
@@ -362,12 +426,23 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 <CardHeader className="text-center">
                   <CardTitle className="font-display text-3xl mb-4">⚔️ Attack Phase ⚔️</CardTitle>
                   <p className="text-lg text-muted-foreground mb-6">
-                    Use your charges to attack players who answered incorrectly!
+                    Buy attacks with your points to damage opponents!
                   </p>
                   <div className="flex justify-center gap-4 mb-6">
                     <Badge variant="outline" className="font-display text-lg p-3">
-                      Your Charges: {players.find(p => p.id === currentPlayerId)?.charges || 0}
+                      Your Points: {players.find(p => p.id === currentPlayerId)?.points || 0}
                     </Badge>
+                  </div>
+                  {/* Attack Purchase Options */}
+                  <div className="flex justify-center gap-4 mb-6">
+                    <div className="text-center">
+                      <div className="text-sm text-muted-foreground mb-1">Tomato Attack</div>
+                      <div className="text-xs text-muted-foreground">15 points • 15 damage</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-sm text-muted-foreground mb-1">Fart Attack</div>
+                      <div className="text-xs text-muted-foreground">20 points • 20 damage</div>
+                    </div>
                   </div>
                   <Button onClick={handleNextRound} size="lg" data-testid="button-next-round">
                     Next Round
@@ -404,16 +479,16 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 name={player.name}
                 health={player.health}
                 maxHealth={player.maxHealth}
-                charges={player.charges}
+                points={player.points}
                 isEliminated={player.isEliminated}
                 isCurrentPlayer={player.id === currentPlayerId}
-                canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
+                canBeAttacked={canAttackPlayers.some(p => p.id === player.id)}
                 teamSide="right"
                 animationState={player.animationState}
                 attackType={player.attackType}
                 isBeingAttacked={player.isBeingAttacked}
                 attackerId={player.attackerId}
-                onAttack={() => handleAttack(player.id)}
+                onAttack={(attackType) => handleAttack(player.id, attackType)}
                 onAnimationComplete={() => handleAnimationComplete(player.id)}
               />
             ))}

@@ -14,7 +14,7 @@ interface PlayerCardProps {
   name: string
   health: number
   maxHealth: number
-  charges: number
+  points: number
   isEliminated: boolean
   isCurrentPlayer: boolean
   canBeAttacked: boolean
@@ -23,7 +23,7 @@ interface PlayerCardProps {
   attackType?: AttackType
   isBeingAttacked?: boolean
   attackerId?: string
-  onAttack?: () => void
+  onAttack?: (attackType: AttackType) => void
   onAnimationComplete?: () => void
 }
 
@@ -32,7 +32,7 @@ export function PlayerCard({
   name,
   health,
   maxHealth,
-  charges,
+  points,
   isEliminated,
   isCurrentPlayer,
   canBeAttacked,
@@ -81,9 +81,8 @@ export function PlayerCard({
         !canBeAttacked && !isCurrentPlayer && "opacity-75",
         showHitEffect && "player-hit",
         isEliminated && "player-eliminated",
-        charges > 0 && isCurrentPlayer && "charge-ready"
+        points > 0 && isCurrentPlayer && "charge-ready"
       )}
-      onClick={canBeAttacked ? onAttack : undefined}
       data-testid={`player-card-${id}`}
     >
       {/* Player Avatar */}
@@ -118,20 +117,34 @@ export function PlayerCard({
         <HealthBar current={health} max={maxHealth} />
       </div>
 
-      {/* Charges */}
+      {/* Points */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4 text-charge-available" />
-          <span className="text-sm font-medium">{charges}</span>
-          <span className="text-xs text-muted-foreground">charges</span>
+          <span className="text-sm font-medium">{points}</span>
+          <span className="text-xs text-muted-foreground">points</span>
         </div>
-        
-        {canBeAttacked && (
-          <Badge variant="destructive" className="text-xs" data-testid={`attack-${id}`}>
-            Attack
-          </Badge>
-        )}
       </div>
+      
+      {/* Attack Purchase Buttons */}
+      {canBeAttacked && onAttack && (
+        <div className="mt-3 flex gap-2">
+          <button
+            className="flex-1 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs py-2 px-3 rounded transition-colors"
+            onClick={() => onAttack('tomato')}
+            data-testid={`attack-tomato-${id}`}
+          >
+            🍅 15pts
+          </button>
+          <button
+            className="flex-1 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs py-2 px-3 rounded transition-colors"
+            onClick={() => onAttack('fart')}
+            data-testid={`attack-fart-${id}`}
+          >
+            💨 20pts
+          </button>
+        </div>
+      )}
 
       {/* Attack overlay hint */}
       {canBeAttacked && (
