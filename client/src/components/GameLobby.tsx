@@ -20,6 +20,10 @@ interface Player {
   charges: number
   isEliminated: boolean
   lastAnswerCorrect?: boolean
+  isBeingAttacked?: boolean
+  attackerId?: string
+  animationState?: 'idle' | 'attacking' | 'hit' | 'eliminated'
+  attackType?: 'tomato' | 'fart'
 }
 
 interface GameLobbyProps {
@@ -35,6 +39,7 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
   const [timeLeft, setTimeLeft] = useState(30)
   const [selectedAnswer, setSelectedAnswer] = useState<number | undefined>()
   const [showResults, setShowResults] = useState(false)
+  const [attackAnimations, setAttackAnimations] = useState<Record<string, boolean>>({})
   
   // Mock players data - todo: remove mock functionality
   const [players, setPlayers] = useState<Player[]>([
@@ -86,13 +91,21 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
       setShowResults(true)
       const isCorrect = answerIndex === currentQuestion.correctAnswer
       
-      // Update player charges and last answer status
+      // Update player charges and last answer status for all players
       setPlayers(prev => prev.map(p => {
         if (p.id === currentPlayerId) {
           return {
             ...p,
             charges: isCorrect ? p.charges + 1 : p.charges,
             lastAnswerCorrect: isCorrect
+          }
+        } else if (!p.isEliminated) {
+          // Simulate other players answering (some correct, some incorrect for variety)
+          const otherPlayerCorrect = Math.random() > 0.4 // 60% chance of correct answer
+          return {
+            ...p,
+            charges: otherPlayerCorrect ? p.charges + 1 : p.charges,
+            lastAnswerCorrect: otherPlayerCorrect
           }
         }
         return p
@@ -110,21 +123,53 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     const currentPlayer = players.find(p => p.id === currentPlayerId)
     if (!currentPlayer || currentPlayer.charges === 0) return
 
-    // Reduce attacker's charges and target's health
+    // Random attack type for fun
+    const attackType = Math.random() > 0.5 ? 'tomato' : 'fart'
+    
+    // Set up attack animation and reduce charges immediately
     setPlayers(prev => prev.map(p => {
       if (p.id === currentPlayerId) {
-        return { ...p, charges: p.charges - 1 }
-      }
-      if (p.id === targetId) {
-        const newHealth = Math.max(0, p.health - 10)
         return { 
           ...p, 
-          health: newHealth,
-          isEliminated: newHealth === 0
+          charges: p.charges - 1,
+          animationState: 'attacking' as const,
+          attackType
+        }
+      }
+      if (p.id === targetId) {
+        return { 
+          ...p, 
+          isBeingAttacked: true,
+          attackerId: currentPlayerId
         }
       }
       return p
     }))
+    
+    // Apply damage after animation delay
+    const damageDelay = attackType === 'tomato' ? 1200 : 1500
+    setTimeout(() => {
+      setPlayers(prev => prev.map(p => {
+        if (p.id === targetId) {
+          const newHealth = Math.max(0, p.health - 15) // Slightly more damage for dramatic effect
+          return { 
+            ...p, 
+            health: newHealth,
+            isEliminated: newHealth === 0,
+            isBeingAttacked: false,
+            attackerId: undefined
+          }
+        }
+        if (p.id === currentPlayerId) {
+          return {
+            ...p,
+            animationState: 'idle' as const,
+            attackType: undefined
+          }
+        }
+        return p
+      }))
+    }, damageDelay)
   }
 
   const handleNextRound = () => {
@@ -163,6 +208,21 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
   const copyRoomCode = () => {
     navigator.clipboard.writeText(roomCode)
     console.log('Room code copied:', roomCode)
+  }
+
+  const handleAnimationComplete = (playerId: string) => {
+    setPlayers(prev => prev.map(p => {
+      if (p.id === playerId) {
+        return {
+          ...p,
+          animationState: 'idle' as const,
+          isBeingAttacked: false,
+          attackerId: undefined,
+          attackType: undefined
+        }
+      }
+      return p
+    }))
   }
 
   // Check for game end conditions
@@ -247,7 +307,13 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 isEliminated={player.isEliminated}
                 isCurrentPlayer={player.id === currentPlayerId}
                 canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
+                teamSide="left"
+                animationState={player.animationState}
+                attackType={player.attackType}
+                isBeingAttacked={player.isBeingAttacked}
+                attackerId={player.attackerId}
                 onAttack={() => handleAttack(player.id)}
+                onAnimationComplete={() => handleAnimationComplete(player.id)}
               />
             ))}
           </div>
@@ -342,7 +408,13 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 isEliminated={player.isEliminated}
                 isCurrentPlayer={player.id === currentPlayerId}
                 canBeAttacked={canAttackPlayers.some(p => p.id === player.id) && players.find(p => p.id === currentPlayerId)?.charges! > 0}
+                teamSide="right"
+                animationState={player.animationState}
+                attackType={player.attackType}
+                isBeingAttacked={player.isBeingAttacked}
+                attackerId={player.attackerId}
                 onAttack={() => handleAttack(player.id)}
+                onAnimationComplete={() => handleAnimationComplete(player.id)}
               />
             ))}
           </div>
