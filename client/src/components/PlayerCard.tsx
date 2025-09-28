@@ -1,8 +1,13 @@
+import { useState, useEffect } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { Zap, Skull } from "lucide-react"
 import { HealthBar } from "./HealthBar"
+
+type AttackType = 'tomato' | 'fart'
+type AnimationState = 'idle' | 'attacking' | 'hit' | 'eliminated'
+type TeamSide = 'left' | 'right'
 
 interface PlayerCardProps {
   id: string
@@ -13,7 +18,13 @@ interface PlayerCardProps {
   isEliminated: boolean
   isCurrentPlayer: boolean
   canBeAttacked: boolean
+  teamSide: TeamSide
+  animationState?: AnimationState
+  attackType?: AttackType
+  isBeingAttacked?: boolean
+  attackerId?: string
   onAttack?: () => void
+  onAnimationComplete?: () => void
 }
 
 export function PlayerCard({
@@ -25,16 +36,52 @@ export function PlayerCard({
   isEliminated,
   isCurrentPlayer,
   canBeAttacked,
-  onAttack
+  teamSide,
+  animationState = 'idle',
+  attackType = 'tomato',
+  isBeingAttacked = false,
+  attackerId,
+  onAttack,
+  onAnimationComplete
 }: PlayerCardProps) {
+  const [showHitEffect, setShowHitEffect] = useState(false)
+  const [showProjectile, setShowProjectile] = useState(false)
+  
+  // Handle hit animation
+  useEffect(() => {
+    if (isBeingAttacked) {
+      setShowHitEffect(true)
+      const timer = setTimeout(() => {
+        setShowHitEffect(false)
+        onAnimationComplete?.()
+      }, 600)
+      return () => clearTimeout(timer)
+    }
+  }, [isBeingAttacked, onAnimationComplete])
+  
+  // Handle attack animation
+  useEffect(() => {
+    if (animationState === 'attacking') {
+      setShowProjectile(true)
+      const animationDuration = attackType === 'tomato' ? 1200 : 1500
+      const timer = setTimeout(() => {
+        setShowProjectile(false)
+        onAnimationComplete?.()
+      }, animationDuration)
+      return () => clearTimeout(timer)
+    }
+  }, [animationState, attackType, onAnimationComplete])
   return (
     <Card 
       className={cn(
-        "p-4 transition-all duration-200 relative",
+        "p-4 transition-all duration-200 relative overflow-visible",
         isEliminated && "opacity-50 grayscale",
         isCurrentPlayer && "ring-2 ring-player-self border-player-self/50",
-        canBeAttacked && "hover-elevate cursor-pointer border-attack-available/30",
-        !canBeAttacked && !isCurrentPlayer && "opacity-75"
+        canBeAttacked && "hover-elevate cursor-pointer border-attack-available/30 attack-ready",
+        !canBeAttacked && !isCurrentPlayer && "opacity-75",
+        showHitEffect && "player-hit",
+        isEliminated && "player-eliminated",
+        charges > 0 && isCurrentPlayer && "charge-ready"
       )}
       onClick={canBeAttacked ? onAttack : undefined}
       data-testid={`player-card-${id}`}
@@ -89,6 +136,43 @@ export function PlayerCard({
       {/* Attack overlay hint */}
       {canBeAttacked && (
         <div className="absolute inset-0 bg-attack-available/5 rounded-lg pointer-events-none transition-opacity opacity-0 hover:opacity-100" />
+      )}
+      
+      {/* Attack Animations */}
+      {showProjectile && animationState === 'attacking' && (
+        <>
+          {attackType === 'tomato' && (
+            <div 
+              className={cn(
+                "tomato-projectile",
+                teamSide === 'left' ? "tomato-throw-left" : "tomato-throw-right"
+              )}
+              style={{
+                top: '50%',
+                left: teamSide === 'left' ? '100%' : '0%',
+                transform: 'translate(-50%, -50%)'
+              }}
+            />
+          )}
+          {attackType === 'fart' && (
+            <div 
+              className={cn(
+                "fart-smoke",
+                teamSide === 'left' ? "fart-smoke-left" : "fart-smoke-right"
+              )}
+              style={{
+                top: '50%',
+                left: teamSide === 'left' ? '100%' : '0%',
+                transform: 'translate(-50%, -50%)'
+              }}
+            />
+          )}
+        </>
+      )}
+      
+      {/* Screen Flash Effect for Major Hits */}
+      {showHitEffect && health <= 20 && (
+        <div className="absolute inset-0 bg-red-500/20 rounded-lg screen-flash pointer-events-none" />
       )}
     </Card>
   )
