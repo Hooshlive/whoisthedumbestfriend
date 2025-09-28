@@ -249,3 +249,125 @@
 .victory-dance {
   animation: victory-dance 0.8s ease-in-out infinite;
 }
+
+/* Impact Effect Animations */
+@keyframes tomato-splat-impact {
+  0% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1.5) rotate(10deg);
+    opacity: 1;
+  }
+  40% {
+    transform: scale(1.2) rotate(-5deg);
+    opacity: 0.9;
+  }
+  60% {
+    transform: scale(1.4) rotate(15deg);
+    opacity: 0.7;
+  }
+  80% {
+    transform: scale(1.1) rotate(-3deg);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(0.8) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fart-smoke-impact {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1.2);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.8);
+    opacity: 0.6;
+  }
+  75% {
+    transform: scale(2.2);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* Impact Effect Classes */
+.tomato-splat-impact {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  z-index: 1001;
+  pointer-events: none;
+  animation: tomato-splat-impact 1s ease-out forwards;
+}
+
+.tomato-splat-impact::before {
+  content: "🍅";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 24px;
+  filter: blur(1px);
+}
+
+.tomato-splat-impact::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(255, 68, 68, 0.8) 0%, rgba(255, 68, 68, 0.4) 40%, transparent 70%);
+  border-radius: 50%;
+  filter: blur(3px);
+}
+
+.fart-smoke-impact {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 50px;
+  height: 50px;
+  z-index: 1001;
+  pointer-events: none;
+  animation: fart-smoke-impact 1.2s ease-out forwards;
+}
+
+.fart-smoke-impact::before {
+  content: "💨";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 28px;
+  filter: blur(0px);
+}
+
+.fart-smoke-impact::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(139, 69, 19, 0.7) 0%, rgba(139, 69, 19, 0.4) 30%, rgba(139, 69, 19, 0.2) 60%, transparent 80%);
+  border-radius: 50%;
+  filter: blur(4px);
+}

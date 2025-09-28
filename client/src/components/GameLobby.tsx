@@ -24,6 +24,8 @@ interface Player {
   attackerId?: string
   animationState?: 'idle' | 'attacking' | 'hit' | 'eliminated'
   attackType?: 'tomato' | 'fart'
+  hitByAttackType?: 'tomato' | 'fart'
+  showImpact?: boolean
 }
 
 interface GameLogEntry {
@@ -208,7 +210,9 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
         return { 
           ...p, 
           isBeingAttacked: true,
-          attackerId: currentPlayerId
+          attackerId: currentPlayerId,
+          hitByAttackType: attackType,
+          showImpact: true
         }
       }
       return p
@@ -230,7 +234,9 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
             health: newHealth,
             isEliminated: newHealth === 0,
             isBeingAttacked: false,
-            attackerId: undefined
+            attackerId: undefined,
+            hitByAttackType: undefined,
+            showImpact: false
           }
         }
         if (p.id === currentPlayerId) {
@@ -439,6 +445,8 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 attackType={player.attackType}
                 isBeingAttacked={player.isBeingAttacked}
                 attackerId={player.attackerId}
+                hitByAttackType={player.hitByAttackType}
+                showImpact={player.showImpact}
                 onAttack={(attackType) => handleAttack(player.id, attackType)}
                 onAnimationComplete={() => handleAnimationComplete(player.id)}
               />
@@ -551,6 +559,8 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                 attackType={player.attackType}
                 isBeingAttacked={player.isBeingAttacked}
                 attackerId={player.attackerId}
+                hitByAttackType={player.hitByAttackType}
+                showImpact={player.showImpact}
                 onAttack={(attackType) => handleAttack(player.id, attackType)}
                 onAnimationComplete={() => handleAnimationComplete(player.id)}
               />

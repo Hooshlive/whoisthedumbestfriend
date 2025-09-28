@@ -23,6 +23,8 @@ interface PlayerCardProps {
   attackType?: AttackType
   isBeingAttacked?: boolean
   attackerId?: string
+  hitByAttackType?: AttackType
+  showImpact?: boolean
   onAttack?: (attackType: AttackType) => void
   onAnimationComplete?: () => void
 }
@@ -41,11 +43,14 @@ export function PlayerCard({
   attackType = 'tomato',
   isBeingAttacked = false,
   attackerId,
+  hitByAttackType,
+  showImpact = false,
   onAttack,
   onAnimationComplete
 }: PlayerCardProps) {
   const [showHitEffect, setShowHitEffect] = useState(false)
   const [showProjectile, setShowProjectile] = useState(false)
+  const [showImpactEffect, setShowImpactEffect] = useState(false)
   
   // Handle hit animation
   useEffect(() => {
@@ -58,6 +63,17 @@ export function PlayerCard({
       return () => clearTimeout(timer)
     }
   }, [isBeingAttacked, onAnimationComplete])
+
+  // Handle impact animation
+  useEffect(() => {
+    if (showImpact && hitByAttackType) {
+      setShowImpactEffect(true)
+      const timer = setTimeout(() => {
+        setShowImpactEffect(false)
+      }, 1200) // Extended to match impact animation duration
+      return () => clearTimeout(timer)
+    }
+  }, [showImpact, hitByAttackType])
   
   // Handle attack animation
   useEffect(() => {
@@ -179,6 +195,18 @@ export function PlayerCard({
                 transform: 'translate(-50%, -50%)'
               }}
             />
+          )}
+        </>
+      )}
+      
+      {/* Impact Effects */}
+      {showImpactEffect && hitByAttackType && (
+        <>
+          {hitByAttackType === 'tomato' && (
+            <div className="tomato-splat-impact" data-testid={`impact-tomato-${id}`} />
+          )}
+          {hitByAttackType === 'fart' && (
+            <div className="fart-smoke-impact" data-testid={`impact-fart-${id}`} />
           )}
         </>
       )}
