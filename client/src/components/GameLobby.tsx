@@ -47,6 +47,9 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
   const [selectedAnswer, setSelectedAnswer] = useState<number | undefined>()
   const [showResults, setShowResults] = useState(false)
   const [attackAnimations, setAttackAnimations] = useState<Record<string, boolean>>({})
+  const [playersAnswered, setPlayersAnswered] = useState<Set<string>>(new Set())
+  const [isTimerActive, setIsTimerActive] = useState(false)
+  const [simulationTimeouts, setSimulationTimeouts] = useState<NodeJS.Timeout[]>([])
   
   // Game log for tracking actions
   const [gameLog, setGameLog] = useState<GameLogEntry[]>([])
@@ -82,7 +85,7 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
   // Helper function to add game log entries
   const addGameLog = (message: string, type: GameLogEntry['type']) => {
     const entry: GameLogEntry = {
-      id: Date.now().toString(),
+      id: `${Date.now()}-${Math.random()}`,
       message,
       timestamp: Date.now(),
       type
@@ -99,60 +102,90 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
 
   const handleStartGame = () => {
     console.log('Starting game...')
+    clearSimulationTimeouts()
     setPhase("question")
     setTimeLeft(30)
+    setIsTimerActive(true)
+    setPlayersAnswered(new Set())
   }
 
   const handleAnswer = (answerIndex: number) => {
     console.log('Answer selected:', answerIndex)
     setSelectedAnswer(answerIndex)
     
-    // Simulate showing results
-    setTimeout(() => {
-      setShowResults(true)
-      const isCorrect = answerIndex === currentQuestion.correctAnswer
-      
-      // Update player points and last answer status for all players
-      setPlayers(prev => prev.map(p => {
-        if (p.id === currentPlayerId) {
-          const pointsGained = isCorrect ? 10 : 0
-          if (isCorrect) {
-            addGameLog(`${p.name} got it right! +${pointsGained} points`, 'answer')
-          } else {
-            addGameLog(`${p.name} got it wrong!`, 'answer')
-          }
-          return {
-            ...p,
-            points: p.points + pointsGained,
-            lastAnswerCorrect: isCorrect
-          }
-        } else if (!p.isEliminated) {
-          // Simulate other players answering (some correct, some incorrect for variety)
-          const otherPlayerCorrect = Math.random() > 0.4 // 60% chance of correct answer
-          const pointsGained = otherPlayerCorrect ? 10 : 0
-          if (otherPlayerCorrect) {
-            addGameLog(`${p.name} got it right! +${pointsGained} points`, 'answer')
-          } else {
-            addGameLog(`${p.name} got it wrong!`, 'answer')
-          }
-          return {
-            ...p,
-            points: p.points + pointsGained,
-            lastAnswerCorrect: otherPlayerCorrect
-          }
+    // Mark current player as answered
+    setPlayersAnswered(prev => new Set(Array.from(prev).concat(currentPlayerId)))
+    
+    // Simulate showing results immediately
+    setShowResults(true)
+    const isCorrect = answerIndex === currentQuestion.correctAnswer
+    
+    // Update player points and last answer status for current player
+    setPlayers(prev => prev.map(p => {
+      if (p.id === currentPlayerId) {
+        const pointsGained = isCorrect ? 10 : 0
+        if (isCorrect) {
+          addGameLog(`${p.name} got it right! +${pointsGained} points`, 'answer')
+        } else {
+          addGameLog(`${p.name} got it wrong!`, 'answer')
         }
-        return p
-      }))
+        return {
+          ...p,
+          points: p.points + pointsGained,
+          lastAnswerCorrect: isCorrect
+        }
+      }
+      return p
+    }))
+    
+    // Simulate other players answering over time
+    simulateOtherPlayersAnswering()
+  }
+  
+  const simulateOtherPlayersAnswering = () => {
+    const activePlayers = players.filter(p => !p.isEliminated && p.id !== currentPlayerId)
+    const newTimeouts: NodeJS.Timeout[] = []
+    
+    activePlayers.forEach((player, index) => {
+      // Simulate players answering at random intervals
+      const timeout = setTimeout(() => {
+        const otherPlayerCorrect = Math.random() > 0.4 // 60% chance of correct answer
+        const pointsGained = otherPlayerCorrect ? 10 : 0
+        
+        if (otherPlayerCorrect) {
+          addGameLog(`${player.name} got it right! +${pointsGained} points`, 'answer')
+        } else {
+          addGameLog(`${player.name} got it wrong!`, 'answer')
+        }
+        
+        setPlayers(prev => prev.map(p => {
+          if (p.id === player.id) {
+            return {
+              ...p,
+              points: p.points + pointsGained,
+              lastAnswerCorrect: otherPlayerCorrect
+            }
+          }
+          return p
+        }))
+        
+        // Mark this player as answered
+        setPlayersAnswered(prev => new Set(Array.from(prev).concat(player.id)))
+      }, Math.random() * 15000) // Random delay up to 15 seconds
       
-      // Move to attack phase after delay
-      setTimeout(() => {
-        setPhase("attacking")
-      }, 2000)
-    }, 1000)
+      newTimeouts.push(timeout)
+    })
+    
+    setSimulationTimeouts(prev => [...prev, ...newTimeouts])
+  }
+  
+  const clearSimulationTimeouts = () => {
+    simulationTimeouts.forEach(timeout => clearTimeout(timeout))
+    setSimulationTimeouts([])
   }
 
   const handleAttack = (targetId: string, attackType: 'tomato' | 'fart') => {
-    const attackCost = attackType === 'tomato' ? 15 : 20 // Fart costs more
+    const attackCost = 10 // Both attacks cost 10 points
     const currentPlayer = players.find(p => p.id === currentPlayerId)
     const targetPlayer = players.find(p => p.id === targetId)
     
@@ -183,7 +216,7 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     
     // Apply damage after animation delay
     const damageDelay = attackType === 'tomato' ? 1200 : 1500
-    const damage = attackType === 'tomato' ? 15 : 20 // Fart does more damage
+    const damage = 10 // Both attacks deal 10 damage
     
     setTimeout(() => {
       setPlayers(prev => prev.map(p => {
@@ -214,12 +247,15 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
 
   const handleNextRound = () => {
     console.log('Next round starting...')
+    clearSimulationTimeouts()
     addGameLog(`Round ${roundNumber + 1} starting!`, 'answer')
     setRoundNumber(prev => prev + 1)
     setPhase("question")
     setSelectedAnswer(undefined)
     setShowResults(false)
     setTimeLeft(30)
+    setIsTimerActive(true)
+    setPlayersAnswered(new Set())
     
     // Reset last answer status
     setPlayers(prev => prev.map(p => ({
@@ -266,6 +302,33 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
     }))
   }
 
+  // Timer countdown effect
+  useEffect(() => {
+    if (isTimerActive && phase === "question" && timeLeft > 0) {
+      const timer = setTimeout(() => {
+        setTimeLeft(prev => prev - 1)
+      }, 1000)
+      return () => clearTimeout(timer)
+    }
+  }, [isTimerActive, phase, timeLeft])
+  
+  // Check if should move to attack phase
+  useEffect(() => {
+    if (phase === "question" && isTimerActive) {
+      const allActivePlayers = players.filter(p => !p.isEliminated)
+      const allAnswered = allActivePlayers.every(p => playersAnswered.has(p.id))
+      
+      if (allAnswered || timeLeft === 0) {
+        console.log('Moving to attack phase:', allAnswered ? 'All answered' : 'Time expired')
+        setIsTimerActive(false)
+        setPhase("attacking")
+      }
+    } else if (phase !== "question") {
+      // Stop timer when not in question phase
+      setIsTimerActive(false)
+    }
+  }, [phase, playersAnswered, timeLeft, players, isTimerActive])
+  
   // Check for game end conditions
   useEffect(() => {
     if (activePlayers.length === 1 && phase !== "lobby" && phase !== "ended") {
@@ -437,11 +500,11 @@ export function GameLobby({ roomCode = "ABC123", currentPlayerId = "player1" }: 
                   <div className="flex justify-center gap-4 mb-6">
                     <div className="text-center">
                       <div className="text-sm text-muted-foreground mb-1">Tomato Attack</div>
-                      <div className="text-xs text-muted-foreground">15 points • 15 damage</div>
+                      <div className="text-xs text-muted-foreground">10 points • 10 damage</div>
                     </div>
                     <div className="text-center">
                       <div className="text-sm text-muted-foreground mb-1">Fart Attack</div>
-                      <div className="text-xs text-muted-foreground">20 points • 20 damage</div>
+                      <div className="text-xs text-muted-foreground">10 points • 10 damage</div>
                     </div>
                   </div>
                   <Button onClick={handleNextRound} size="lg" data-testid="button-next-round">

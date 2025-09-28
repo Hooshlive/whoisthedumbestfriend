@@ -134,14 +134,14 @@ export function PlayerCard({
             onClick={() => onAttack('tomato')}
             data-testid={`attack-tomato-${id}`}
           >
-            🍅 15pts
+            🍅 10pts
           </button>
           <button
             className="flex-1 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs py-2 px-3 rounded transition-colors"
             onClick={() => onAttack('fart')}
             data-testid={`attack-fart-${id}`}
           >
-            💨 20pts
+            💨 10pts
           </button>
         </div>
       )}
